@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, PlusCircle, RotateCcw } from 'lucide-react';
+import { AlertTriangle, BookmarkPlus, PlusCircle, RotateCcw } from 'lucide-react';
 import {
   BuilderCellValue,
   BuilderColumn,
   BuilderRecord,
+  BuilderShortcutAssignment,
+  BuilderShortcutRule,
   BuilderWorkbook,
 } from '../types';
 import {
@@ -11,15 +13,22 @@ import {
   resolveColumnDefaultValue,
   validateSingleCell,
 } from '../validationEngine';
+import {
+  QuickAddBuilderRuleModal,
+  SaveBuilderRulePayload,
+} from './QuickAddBuilderRuleModal';
 
 interface SingleEntryFormViewProps {
   workbook: BuilderWorkbook;
   existingRecords: BuilderRecord[];
+  rules?: BuilderShortcutRule[];
   onSaveRecord: (values: Record<string, BuilderCellValue>) => Promise<{
     addedCount: number;
     skippedDuplicates: number;
   }>;
   onGoToColumns: () => void;
+  onSaveRule?: (rule: SaveBuilderRulePayload) => Promise<void>;
+  onGoToRules?: () => void;
 }
 
 function buildInitialValues(columns: BuilderColumn[]): Record<string, BuilderCellValue> {
@@ -33,8 +42,11 @@ function buildInitialValues(columns: BuilderColumn[]): Record<string, BuilderCel
 export const SingleEntryFormView: React.FC<SingleEntryFormViewProps> = ({
   workbook,
   existingRecords,
+  rules = [],
   onSaveRecord,
   onGoToColumns,
+  onSaveRule,
+  onGoToRules,
 }) => {
   const orderedCols = useMemo(
     () => [...workbook.columns].sort((a, b) => a.order - b.order),
@@ -47,6 +59,8 @@ export const SingleEntryFormView: React.FC<SingleEntryFormViewProps> = ({
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submittedOnce, setSubmittedOnce] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [showAddRuleModal, setShowAddRuleModal] = useState(false);
+  const [appliedShortcutName, setAppliedShortcutName] = useState<string | null>(null);
 
   useEffect(() => {
     setValues(buildInitialValues(orderedCols));
@@ -59,10 +73,51 @@ export const SingleEntryFormView: React.FC<SingleEntryFormViewProps> = ({
     [orderedCols, values, existingRecords]
   );
 
+  const enabledRules = useMemo(
+    () =>
+      [...rules]
+        .filter((r) => r.enabled && r.assignments.length > 0)
+        .sort((a, b) => b.priority - a.priority),
+    [rules]
+  );
+
+  const prefilledAssignments = useMemo<BuilderShortcutAssignment[]>(() => {
+    const filled: BuilderShortcutAssignment[] = [];
+    for (const col of orderedCols) {
+      const val = values[col.id];
+      if (col.type === 'boolean') {
+        if (val === true) {
+          filled.push({ columnId: col.id, value: 'true' });
+        }
+      } else if (val !== undefined && val !== null && String(val).trim() !== '') {
+        filled.push({ columnId: col.id, value: String(val).trim() });
+      }
+    }
+    return filled;
+  }, [orderedCols, values]);
+
+  const handleApplyRulePreset = (rule: BuilderShortcutRule) => {
+    setValues((prev) => {
+      const next = { ...prev };
+      for (const assign of rule.assignments) {
+        const col = orderedCols.find((c) => c.id === assign.columnId);
+        if (!col) continue;
+        if (col.type === 'boolean') {
+          next[col.id] = assign.value === 'true';
+        } else {
+          next[col.id] = assign.value;
+        }
+      }
+      return next;
+    });
+    setAppliedShortcutName(rule.name);
+  };
+
   const handleReset = () => {
     setValues(buildInitialValues(orderedCols));
     setTouched({});
     setSubmittedOnce(false);
+    setAppliedShortcutName(null);
   };
 
   const handleSubmit = async (e: React.FormEvent, resetAfter: boolean) => {
@@ -125,15 +180,73 @@ export const SingleEntryFormView: React.FC<SingleEntryFormViewProps> = ({
             Auto-generated from {orderedCols.length} configured columns in &ldquo;{workbook.name}&rdquo;.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleReset}
-          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 self-start sm:self-auto whitespace-nowrap"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          <span>Reset Defaults</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {onSaveRule && (
+            <button
+              type="button"
+              onClick={() => setShowAddRuleModal(true)}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#107C41]/10 border border-[#107C41]/25 px-3 py-1.5 text-xs font-semibold text-[#107C41] hover:bg-[#107C41]/15 whitespace-nowrap"
+            >
+              <BookmarkPlus className="h-3.5 w-3.5" />
+              <span>Add Shortcut</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>Reset Defaults</span>
+          </button>
+        </div>
       </div>
+
+      {(enabledRules.length > 0 || onSaveRule) && (
+        <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-slate-800">
+                Quick Shortcuts
+              </span>
+              {appliedShortcutName && (
+                <span className="text-[11px] font-medium text-[#107C41]">
+                  Applied &ldquo;{appliedShortcutName}&rdquo;
+                </span>
+              )}
+            </div>
+            {onGoToRules && (
+              <button
+                type="button"
+                onClick={onGoToRules}
+                className="text-[11px] font-semibold text-[#107C41] hover:underline"
+              >
+                Manage All Rules ({rules.length})
+              </button>
+            )}
+          </div>
+          {enabledRules.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {enabledRules.map((rule) => (
+                <button
+                  key={rule.id}
+                  type="button"
+                  onClick={() => handleApplyRulePreset(rule)}
+                  title={`Click to populate ${rule.assignments.length} field(s) from "${rule.name}"`}
+                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 hover:border-[#107C41] hover:text-[#107C41]"
+                >
+                  <BookmarkPlus className="h-3 w-3 text-[#107C41]" />
+                  <span>{rule.name}</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[11px] text-slate-500">
+              No shortcuts yet. Fill fields below or click &ldquo;Add Shortcut&rdquo; to save reusable column presets.
+            </p>
+          )}
+        </div>
+      )}
 
       {liveEval.isDuplicate && (
         <div
@@ -269,6 +382,17 @@ export const SingleEntryFormView: React.FC<SingleEntryFormViewProps> = ({
           <span>{isSaving ? 'Saving...' : 'Save & Add Next'}</span>
         </button>
       </div>
+
+      {showAddRuleModal && onSaveRule && (
+        <QuickAddBuilderRuleModal
+          workbook={workbook}
+          initialAssignments={
+            prefilledAssignments.length > 0 ? prefilledAssignments : undefined
+          }
+          onClose={() => setShowAddRuleModal(false)}
+          onSaveRule={onSaveRule}
+        />
+      )}
     </form>
   );
 };

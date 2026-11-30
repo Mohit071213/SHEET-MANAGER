@@ -988,8 +988,11 @@ export const UniversalExcelBuilderApp: React.FC<UniversalExcelBuilderAppProps> =
           <SingleEntryFormView
             workbook={selectedWorkbook}
             existingRecords={workbookRecords}
+            rules={workbookRules}
             onSaveRecord={handleSaveSingleRecord}
             onGoToColumns={() => setViewSection('columns')}
+            onSaveRule={handleSaveRule}
+            onGoToRules={() => setViewSection('rules')}
           />
         )}
 
@@ -1000,6 +1003,7 @@ export const UniversalExcelBuilderApp: React.FC<UniversalExcelBuilderAppProps> =
             rules={workbookRules}
             onCommitBulkRows={handleCommitBulkRows}
             onGoToRules={() => setViewSection('rules')}
+            onSaveRule={handleSaveRule}
             onImportFile={(file) => {
               setStagedImportFile(file);
               setViewSection('import-export');

@@ -1610,6 +1610,7 @@ export default function App() {
                   onDownloadBackupExcel={handleDownloadBackupExcel}
                   onRestoreBackup={handleRestoreBackup}
                   onTrimMasterToCount={handleTrimMasterToCount}
+                  onAddShortcutRule={handleAddShortcutRule}
                 />
               )}
 

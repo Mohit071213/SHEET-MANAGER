@@ -48,6 +48,7 @@ import {
 } from '../utils/statusMapper';
 import { GlobalEntryDefaultsCard } from './GlobalEntryDefaultsCard';
 import { CallsheetFileImportPanel } from './CallsheetFileImportPanel';
+import { QuickAddShortcutModal } from './QuickAddShortcutModal';
 
 interface AddRecordsViewProps {
   employeeName: EmployeeName;
@@ -119,6 +120,18 @@ export const AddRecordsView: React.FC<AddRecordsViewProps> = ({
   const [savedShortcutIds, setSavedShortcutIds] = useState<Record<string, boolean>>({});
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [showOnlyReview, setShowOnlyReview] = useState(false);
+  const [shortcutModalDraft, setShortcutModalDraft] = useState<{
+    trigger: string;
+    status: CallStatus;
+    category: CategoryOption;
+    subcategory: SubcategoryOption;
+    remark: RemarkOption;
+  } | null>(null);
+
+  const customEnabledShortcuts = useMemo(
+    () => shortcutRules.filter((r) => r.isCustom && r.enabled),
+    [shortcutRules]
+  );
 
   // Consume pre-filled bulk text sent from Dashboard Quick Processor
   useEffect(() => {
@@ -540,63 +553,83 @@ export const AddRecordsView: React.FC<AddRecordsViewProps> = ({
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 sm:grid-cols-4 sm:w-auto">
-          <button
-            type="button"
-            onClick={() => {
-              setEntryMode('bulk');
-              setFormError(null);
-            }}
-            className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-              entryMode === 'bulk'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Bulk Paste
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEntryMode('import');
-              setFormError(null);
-            }}
-            className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-              entryMode === 'import'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            File Import
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEntryMode('single');
-              setFormError(null);
-            }}
-            className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-              entryMode === 'single'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Single Entry
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEntryMode('smart');
-              setFormError(null);
-            }}
-            className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-              entryMode === 'smart'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Smart Text
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {onAddShortcutRule && (
+            <button
+              type="button"
+              onClick={() =>
+                setShortcutModalDraft({
+                  trigger: '',
+                  status: 'Resolved',
+                  category: globalDefaults.defaultCategory,
+                  subcategory: globalDefaults.defaultSubcategory,
+                  remark: 'general query',
+                })
+              }
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap"
+            >
+              <BookmarkPlus className="h-3.5 w-3.5 text-[#107C41]" />
+              <span>Add Shortcut</span>
+            </button>
+          )}
+          <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 sm:grid-cols-4 sm:w-auto">
+            <button
+              type="button"
+              onClick={() => {
+                setEntryMode('bulk');
+                setFormError(null);
+              }}
+              className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                entryMode === 'bulk'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Bulk Paste
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEntryMode('import');
+                setFormError(null);
+              }}
+              className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                entryMode === 'import'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              File Import
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEntryMode('single');
+                setFormError(null);
+              }}
+              className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                entryMode === 'single'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Single Entry
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEntryMode('smart');
+                setFormError(null);
+              }}
+              className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                entryMode === 'smart'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Smart Text
+            </button>
+          </div>
         </div>
       </div>
 
@@ -907,6 +940,73 @@ export const AddRecordsView: React.FC<AddRecordsViewProps> = ({
                 </button>
               ))}
             </div>
+
+            {/* User's Custom Shortcuts */}
+            <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-semibold text-slate-600">
+                My Custom Shortcuts ({customEnabledShortcuts.length})
+              </div>
+              {onAddShortcutRule && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShortcutModalDraft({
+                      trigger: rawRemark.trim(),
+                      status: singleMapping.status ?? 'Resolved',
+                      category,
+                      subcategory,
+                      remark:
+                        manualRemarkOverride ||
+                        singleMapping.remark ||
+                        'general query',
+                    })
+                  }
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#107C41] hover:underline"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>
+                    {rawRemark.trim()
+                      ? `Save "${rawRemark.trim()}" as Shortcut`
+                      : 'Add New Shortcut'}
+                  </span>
+                </button>
+              )}
+            </div>
+            {customEnabledShortcuts.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {customEnabledShortcuts.slice(0, 12).map((rule) => (
+                  <button
+                    key={rule.id}
+                    type="button"
+                    onClick={() => {
+                      setRawRemark(rule.trigger);
+                      setManualClarifiedStatus(rule.status);
+                      setManualRemarkOverride(rule.remark);
+                      setCategory(
+                        globalDefaults.alwaysApplyCategorySubcategory
+                          ? globalDefaults.defaultCategory
+                          : rule.category
+                      );
+                      setSubcategory(
+                        globalDefaults.alwaysApplyCategorySubcategory
+                          ? globalDefaults.defaultSubcategory
+                          : rule.subcategory
+                      );
+                    }}
+                    title={`${rule.status} → ${rule.remark}`}
+                    className={`min-h-[36px] rounded-lg border px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                      rawRemark.trim().toLowerCase() === rule.trigger.trim().toLowerCase()
+                        ? 'border-[#107C41] bg-[#DCFCE7] text-[#166534]'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-[#107C41]/40 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span className="font-mono font-semibold">{rule.trigger}</span>
+                    <span className="mx-1 text-slate-400">→</span>
+                    <span className="text-slate-600">{rule.remark}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {(singleDuplicates.isDuplicateMobile || singleDuplicates.isDuplicateSerial) && (
@@ -1210,14 +1310,34 @@ export const AddRecordsView: React.FC<AddRecordsViewProps> = ({
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => void handleCommitSmartPreview()}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#107C41] px-5 py-2 text-sm font-semibold text-white hover:bg-[#0B5E31]"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>Add Parsed Record</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {onAddShortcutRule && smartPreview.rawRemark.trim() && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShortcutModalDraft({
+                          trigger: smartPreview.rawRemark.trim(),
+                          status: smartPreview.mappedStatus ?? 'Resolved',
+                          category: smartPreview.category,
+                          subcategory: smartPreview.subcategory,
+                          remark: smartPreview.mappedRemark || 'general query',
+                        })
+                      }
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <BookmarkPlus className="h-3.5 w-3.5 text-[#107C41]" />
+                      <span>Save as Shortcut</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void handleCommitSmartPreview()}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#107C41] px-5 py-2 text-sm font-semibold text-white hover:bg-[#0B5E31]"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>Add Parsed Record</span>
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -1686,12 +1806,30 @@ export const AddRecordsView: React.FC<AddRecordsViewProps> = ({
           existingRecords={existingRecords}
           shortcutRules={shortcutRules}
           globalDefaults={globalDefaults}
+          onAddShortcutRule={onAddShortcutRule}
           onAppendRecords={async (finalRecords) => {
             await onCommitRecords(finalRecords);
             setSubmitFeedback(
               `Appended ${finalRecords.length} imported row${
                 finalRecords.length === 1 ? '' : 's'
               } to ${employeeName}'s sheet.`
+            );
+          }}
+        />
+      )}
+
+      {shortcutModalDraft && onAddShortcutRule && (
+        <QuickAddShortcutModal
+          initialTrigger={shortcutModalDraft.trigger}
+          initialStatus={shortcutModalDraft.status}
+          initialCategory={shortcutModalDraft.category}
+          initialSubcategory={shortcutModalDraft.subcategory}
+          initialRemark={shortcutModalDraft.remark}
+          onClose={() => setShortcutModalDraft(null)}
+          onSave={(newRule) => {
+            onAddShortcutRule(newRule);
+            setSubmitFeedback(
+              `Saved shortcut "${newRule.trigger}" → "${newRule.remark}".`
             );
           }}
         />

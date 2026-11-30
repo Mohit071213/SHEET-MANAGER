@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  BookmarkPlus,
   CheckCircle2,
   FileSpreadsheet,
+  Plus,
   Upload,
   X,
 } from 'lucide-react';
@@ -27,6 +29,7 @@ import {
   parseCallsheetImportFile,
   ParsedCallsheetImportFile,
 } from '../utils/callsheetImportEngine';
+import { QuickAddShortcutModal } from './QuickAddShortcutModal';
 
 interface CallsheetFileImportPanelProps {
   title?: string;
@@ -38,6 +41,7 @@ interface CallsheetFileImportPanelProps {
   globalDefaults: GlobalEntryDefaults;
   onAppendRecords: (records: CallRecord[]) => Promise<void>;
   onEnsureMasterWorkbookFirst?: () => Promise<WorkbookMetadata | null>;
+  onAddShortcutRule?: (rule: ShortcutRule) => void;
 }
 
 export const CallsheetFileImportPanel: React.FC<CallsheetFileImportPanelProps> = ({
@@ -50,6 +54,7 @@ export const CallsheetFileImportPanel: React.FC<CallsheetFileImportPanelProps> =
   globalDefaults,
   onAppendRecords,
   onEnsureMasterWorkbookFirst,
+  onAddShortcutRule,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -65,6 +70,11 @@ export const CallsheetFileImportPanel: React.FC<CallsheetFileImportPanelProps> =
   const [parseError, setParseError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [isAppending, setIsAppending] = useState(false);
+  const [shortcutModalDraft, setShortcutModalDraft] = useState<{
+    trigger: string;
+    status: CallStatus;
+    remark: RemarkOption;
+  } | null>(null);
 
   const selectedSheet = parsedFile?.sheets[selectedSheetIdx] ?? null;
 
@@ -191,7 +201,23 @@ export const CallsheetFileImportPanel: React.FC<CallsheetFileImportPanelProps> =
           <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
         </div>
 
-        <div className="shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onAddShortcutRule && (
+            <button
+              type="button"
+              onClick={() =>
+                setShortcutModalDraft({
+                  trigger: '',
+                  status: 'Resolved',
+                  remark: 'general query',
+                })
+              }
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+            >
+              <Plus className="h-3.5 w-3.5 text-[#107C41]" />
+              <span>Add Shortcut</span>
+            </button>
+          )}
           <input
             ref={fileInputRef}
             type="file"
@@ -515,13 +541,32 @@ export const CallsheetFileImportPanel: React.FC<CallsheetFileImportPanelProps> =
                           </select>
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap font-medium">
-                          {row.missingIdentifier ? (
-                            <span className="text-red-600">No Mobile/ID</span>
-                          ) : isDup ? (
-                            <span className="text-amber-700">Duplicate</span>
-                          ) : (
-                            <span className="text-[#166534]">Valid</span>
-                          )}
+                          <div className="flex items-center gap-2">
+                            {row.missingIdentifier ? (
+                              <span className="text-red-600">No Mobile/ID</span>
+                            ) : isDup ? (
+                              <span className="text-amber-700">Duplicate</span>
+                            ) : (
+                              <span className="text-[#166534]">Valid</span>
+                            )}
+                            {onAddShortcutRule && row.rawRemark.trim() && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setShortcutModalDraft({
+                                    trigger: row.rawRemark.trim(),
+                                    status: row.status,
+                                    remark: row.remark,
+                                  })
+                                }
+                                title="Save phrase as Shortcut Rule"
+                                className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:border-[#107C41] hover:text-[#107C41]"
+                              >
+                                <BookmarkPlus className="h-3 w-3" />
+                                <span>Shortcut</span>
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -555,6 +600,22 @@ export const CallsheetFileImportPanel: React.FC<CallsheetFileImportPanelProps> =
             </button>
           </div>
         </div>
+      )}
+      {shortcutModalDraft && onAddShortcutRule && (
+        <QuickAddShortcutModal
+          initialTrigger={shortcutModalDraft.trigger}
+          initialStatus={shortcutModalDraft.status}
+          initialCategory={globalDefaults.defaultCategory}
+          initialSubcategory={globalDefaults.defaultSubcategory}
+          initialRemark={shortcutModalDraft.remark}
+          onClose={() => setShortcutModalDraft(null)}
+          onSave={(newRule) => {
+            onAddShortcutRule(newRule);
+            setStatusMessage(
+              `Saved shortcut "${newRule.trigger}" → "${newRule.remark}".`
+            );
+          }}
+        />
       )}
     </div>
   );

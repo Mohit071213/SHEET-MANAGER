@@ -1,12 +1,17 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  BookmarkPlus,
   CheckCircle2,
   Play,
   Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react';
+import {
+  QuickAddBuilderRuleModal,
+  SaveBuilderRulePayload,
+} from './QuickAddBuilderRuleModal';
 import {
   parseUniversalBulkInput,
   StagedBulkRow,
@@ -29,6 +34,7 @@ interface BulkEntryViewProps {
     matchedRuleIds: string[]
   ) => Promise<{ addedCount: number; skippedDuplicates: number }>;
   onGoToRules: () => void;
+  onSaveRule?: (rule: SaveBuilderRulePayload) => Promise<void>;
   onImportFile?: (file: File) => void;
 }
 
@@ -38,6 +44,7 @@ export const BulkEntryView: React.FC<BulkEntryViewProps> = ({
   rules,
   onCommitBulkRows,
   onGoToRules,
+  onSaveRule,
   onImportFile,
 }) => {
   const bulkFileInputRef = useRef<HTMLInputElement>(null);
@@ -52,6 +59,7 @@ export const BulkEntryView: React.FC<BulkEntryViewProps> = ({
     useState<BuilderDuplicateStrategy>(workbook.duplicateStrategy);
   const [stagedRows, setStagedRows] = useState<StagedBulkRow[]>([]);
   const [isSaving, setIsSaving] = useState(false);
+  const [showAddRuleModal, setShowAddRuleModal] = useState(false);
 
   const handleLoadSample = () => {
     const sampleLines = [
@@ -226,6 +234,16 @@ export const BulkEntryView: React.FC<BulkEntryViewProps> = ({
             >
               Insert Sample Lines
             </button>
+            {onSaveRule && (
+              <button
+                type="button"
+                onClick={() => setShowAddRuleModal(true)}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#107C41]/10 border border-[#107C41]/25 px-3 py-1.5 text-xs font-semibold text-[#107C41] hover:bg-[#107C41]/15 whitespace-nowrap"
+              >
+                <BookmarkPlus className="h-3.5 w-3.5" />
+                <span>Add Shortcut</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onGoToRules}
@@ -469,6 +487,14 @@ export const BulkEntryView: React.FC<BulkEntryViewProps> = ({
             </table>
           </div>
         </div>
+      )}
+
+      {showAddRuleModal && onSaveRule && (
+        <QuickAddBuilderRuleModal
+          workbook={workbook}
+          onClose={() => setShowAddRuleModal(false)}
+          onSaveRule={onSaveRule}
+        />
       )}
     </div>
   );

@@ -259,13 +259,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   .
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('settings')}
-                className="text-xs font-semibold text-[#107C41] hover:underline self-start sm:self-auto whitespace-nowrap"
-              >
-                Edit Defaults / AI Settings
-              </button>
+              <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('shortcuts')}
+                  className="text-xs font-semibold text-[#107C41] hover:underline whitespace-nowrap"
+                >
+                  + Add / Manage Shortcuts
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('settings')}
+                  className="text-xs font-semibold text-slate-600 hover:text-slate-900 hover:underline whitespace-nowrap"
+                >
+                  Edit Defaults / AI Settings
+                </button>
+              </div>
             </div>
 
             <textarea

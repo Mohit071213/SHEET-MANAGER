@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import {
   BookOpen,
   Check,
+  CheckCircle2,
+  Copy,
   History,
   Pencil,
   Plus,
@@ -56,6 +58,7 @@ export const ShortcutDictionaryView: React.FC<ShortcutDictionaryViewProps> = ({
   );
   const [remark, setRemark] = useState<RemarkOption>('general query');
   const [formError, setFormError] = useState<string | null>(null);
+  const [formFeedback, setFormFeedback] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
   // Inline rule editing state
@@ -97,6 +100,19 @@ export const ShortcutDictionaryView: React.FC<ShortcutDictionaryViewProps> = ({
 
     onSaveRules([newRule, ...rules], { action: 'added', rule: newRule });
     setTrigger('');
+    setFormFeedback(`Added shortcut "${newRule.trigger}" → "${newRule.remark}".`);
+  };
+
+  const handleDuplicateAsNew = (item: ShortcutRule) => {
+    setTrigger(`${item.trigger} copy`);
+    setMatchType(item.matchType);
+    setStatus(item.status);
+    setCategory(item.category);
+    setSubcategory(item.subcategory);
+    setRemark(item.remark);
+    setFormError(null);
+    setFormFeedback(`Loaded "${item.trigger}" into the form above — change the trigger phrase and click Add Shortcut Rule.`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleToggleRule = (item: ShortcutRule) => {
@@ -203,6 +219,13 @@ export const ShortcutDictionaryView: React.FC<ShortcutDictionaryViewProps> = ({
         {formError && (
           <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">
             {formError}
+          </div>
+        )}
+
+        {formFeedback && (
+          <div className="flex items-center gap-2 rounded-lg border border-[#107C41]/30 bg-[#DCFCE7]/60 px-3 py-2 text-xs font-semibold text-[#166534]">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{formFeedback}</span>
           </div>
         )}
 
@@ -523,6 +546,15 @@ export const ShortcutDictionaryView: React.FC<ShortcutDictionaryViewProps> = ({
                     </td>
                     <td className="px-3 py-2 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleDuplicateAsNew(item)}
+                          title="Duplicate as new shortcut"
+                          aria-label={`Duplicate ${item.trigger}`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => startEditing(item)}

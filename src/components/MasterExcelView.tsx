@@ -34,6 +34,7 @@ interface MasterExcelViewProps {
   onDownloadBackupExcel: () => void;
   onRestoreBackup: () => Promise<void>;
   onTrimMasterToCount?: (keepCount: number) => Promise<void>;
+  onAddShortcutRule?: (rule: ShortcutRule) => void;
 }
 
 export const MasterExcelView: React.FC<MasterExcelViewProps> = ({
@@ -51,6 +52,7 @@ export const MasterExcelView: React.FC<MasterExcelViewProps> = ({
   onDownloadBackupExcel,
   onRestoreBackup,
   onTrimMasterToCount,
+  onAddShortcutRule,
 }) => {
   const [isDragging, setIsDragging] = useState(false);
   const [keepCountInput, setKeepCountInput] = useState<number>(() =>
@@ -172,6 +174,7 @@ export const MasterExcelView: React.FC<MasterExcelViewProps> = ({
         shortcutRules={shortcutRules}
         globalDefaults={globalDefaults}
         onAppendRecords={onAppendImportedRecords}
+        onAddShortcutRule={onAddShortcutRule}
       />
 
       {/* Loaded Workbook Inspector */}

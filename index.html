@@ -3,6 +3,38 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <script>
+      (function () {
+        try {
+          if (!('serviceWorker' in navigator)) return;
+          var host = location.hostname || '';
+          var isDevPreview =
+            host.indexOf('ais-dev-') === 0 ||
+            host === 'localhost' ||
+            host === '127.0.0.1';
+          if (!isDevPreview || !navigator.serviceWorker.controller) return;
+          Promise.all([
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+              return Promise.all(regs.map(function (r) { return r.unregister(); }));
+            }),
+            'caches' in window
+              ? caches.keys().then(function (keys) {
+                  return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+                })
+              : Promise.resolve(),
+          ])
+            .then(function () {
+              try {
+                if (!sessionStorage.getItem('__sw_dev_reset_once')) {
+                  sessionStorage.setItem('__sw_dev_reset_once', '1');
+                  location.reload();
+                }
+              } catch (e) {}
+            })
+            .catch(function () {});
+        } catch (e) {}
+      })();
+    </script>
     <title>CallSheet Manager</title>
     <meta name="description" content="Mobile-first Excel customer calling ledger manager with automatic status mapping, duplicate-safe row appending, offline PWA support, and cross-device sync." />
     <meta property="og:title" content="CallSheet Manager" />
