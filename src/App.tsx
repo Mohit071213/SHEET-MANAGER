@@ -65,8 +65,10 @@ import {
   getActiveEmployeeSession,
   isEmployeeUnlockedInSession,
   lockEmployeeInSession,
+  resolveAccountByName,
   setActiveEmployeeSession,
 } from './utils/workspaceAuth';
+import { getAccountAccentStyles } from './utils/accountTheme';
 import {
   loadGlobalEntryDefaults,
   saveGlobalEntryDefaults,
@@ -102,14 +104,65 @@ const NAV_ITEMS: Array<{
   label: string;
   mobileLabel: string;
   icon: React.FC<{ className?: string }>;
+  activeClass: string;
+  iconColorClass: string;
 }> = [
-  { id: 'dashboard', label: 'Dashboard', mobileLabel: 'Home', icon: LayoutDashboard },
-  { id: 'add', label: 'Add Records', mobileLabel: 'Add', icon: PlusCircle },
-  { id: 'history', label: 'Records History', mobileLabel: 'History', icon: History },
-  { id: 'master', label: 'Master Excel', mobileLabel: 'Master', icon: FileSpreadsheet },
-  { id: 'shortcuts', label: 'Shortcut Dictionary', mobileLabel: 'Shortcuts', icon: BookOpen },
-  { id: 'export', label: 'Download / Export', mobileLabel: 'Export', icon: Download },
-  { id: 'settings', label: 'Settings & Backup', mobileLabel: 'Settings', icon: Settings },
+  {
+    id: 'dashboard',
+    label: 'Dashboard',
+    mobileLabel: 'Home',
+    icon: LayoutDashboard,
+    activeClass: 'bg-emerald-50 text-emerald-800 border border-emerald-200/80',
+    iconColorClass: 'text-emerald-600',
+  },
+  {
+    id: 'add',
+    label: 'Add Records',
+    mobileLabel: 'Add',
+    icon: PlusCircle,
+    activeClass: 'bg-blue-50 text-blue-800 border border-blue-200/80',
+    iconColorClass: 'text-blue-600',
+  },
+  {
+    id: 'history',
+    label: 'Records History',
+    mobileLabel: 'History',
+    icon: History,
+    activeClass: 'bg-violet-50 text-violet-800 border border-violet-200/80',
+    iconColorClass: 'text-violet-600',
+  },
+  {
+    id: 'master',
+    label: 'Master Excel',
+    mobileLabel: 'Master',
+    icon: FileSpreadsheet,
+    activeClass: 'bg-teal-50 text-teal-800 border border-teal-200/80',
+    iconColorClass: 'text-teal-600',
+  },
+  {
+    id: 'shortcuts',
+    label: 'Shortcut Dictionary',
+    mobileLabel: 'Shortcuts',
+    icon: BookOpen,
+    activeClass: 'bg-amber-50 text-amber-800 border border-amber-200/80',
+    iconColorClass: 'text-amber-600',
+  },
+  {
+    id: 'export',
+    label: 'Download / Export',
+    mobileLabel: 'Export',
+    icon: Download,
+    activeClass: 'bg-indigo-50 text-indigo-800 border border-indigo-200/80',
+    iconColorClass: 'text-indigo-600',
+  },
+  {
+    id: 'settings',
+    label: 'Settings & Backup',
+    mobileLabel: 'Settings',
+    icon: Settings,
+    activeClass: 'bg-rose-50 text-rose-800 border border-rose-200/80',
+    iconColorClass: 'text-rose-600',
+  },
 ];
 
 function extractCategoryMap(records: CallRecord[]): Record<string, string[]> {
@@ -130,16 +183,19 @@ function extractCategoryMap(records: CallRecord[]): Record<string, string[]> {
 export default function App() {
   const isOnline = useOnlineStatus();
 
-  // Screen 1: Employee selection (session-persisted)
+  // Screen 1: Employee / Outside user selection (session-persisted)
   const [activeEmployee, setActiveEmployee] = useState<EmployeeName | null>(() => {
     const saved = getActiveEmployeeSession();
     if (!saved) return null;
-    const cfg = getEmployeeConfig(saved);
-    return isEmployeeUnlockedInSession(cfg.id) ? saved : null;
+    const cfg = resolveAccountByName(saved) ?? getEmployeeConfig(saved);
+    return isEmployeeUnlockedInSession(cfg.id) ? cfg.name : null;
   });
 
   const activeConfig = useMemo(
-    () => (activeEmployee ? getEmployeeConfig(activeEmployee) : null),
+    () =>
+      activeEmployee
+        ? resolveAccountByName(activeEmployee) ?? getEmployeeConfig(activeEmployee)
+        : null,
     [activeEmployee]
   );
 
@@ -166,7 +222,7 @@ export default function App() {
   const [cloudVersions, setCloudVersions] = useState<CloudVersionEntry[]>([]);
   const cloudWorkbookExistsRef = useRef(false);
 
-  // Shared Global Entry Defaults across all 4 employee accounts
+  // Shared Global Entry Defaults across all core & outside accounts
   const [globalDefaults, setGlobalDefaults] = useState<GlobalEntryDefaults>(() =>
     loadGlobalEntryDefaults()
   );
@@ -526,7 +582,7 @@ export default function App() {
       await signInWithPopup(auth, googleProvider);
       setMode('cloud');
       localStorage.setItem(MODE_STORAGE_KEY, 'cloud');
-      showToast('success', 'Signed in with Google. Your 4 employee sheets & Global Defaults sync for 7 days.');
+      showToast('success', 'Signed in with Google. Your sheets & Global Defaults sync for 7 days.');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Google Sign-In failed.';
       setSyncError(msg);
@@ -558,7 +614,7 @@ export default function App() {
         return;
       }
     }
-    showToast('success', 'Saved Global Entry Defaults for all 4 employee accounts.');
+    showToast('success', 'Saved Global Entry Defaults across all team and outside accounts.');
   };
 
   // Show Screen 1 before dashboard until user selects employee
@@ -571,6 +627,7 @@ export default function App() {
         onGoogleSignIn={handleGoogleSignIn}
         onSignOut={handleSignOut}
         previews={employeePreviews}
+        onRefreshPreviews={refreshEmployeePreviews}
       />
     );
   }
@@ -1347,20 +1404,23 @@ export default function App() {
   };
 
   const currentNav = NAV_ITEMS.find((n) => n.id === section) ?? NAV_ITEMS[0];
+  const accountTheme = getAccountAccentStyles(activeConfig.accent);
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col lg:flex-row">
       {/* Desktop Left Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-200 bg-white">
-        <div className="flex h-16 items-center gap-2.5 border-b border-slate-200 px-5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#107C41] text-white font-bold text-sm">
-            CS
+        <div className="flex h-16 items-center gap-3 border-b border-slate-200 bg-gradient-to-r from-emerald-50/70 via-white to-indigo-50/60 px-5">
+          <div
+            className={`flex h-9 w-9 items-center justify-center rounded-xl font-bold text-sm shrink-0 ${accountTheme.avatarGradient}`}
+          >
+            {activeEmployee.slice(0, 1).toUpperCase()}
           </div>
           <div className="min-w-0">
             <div className="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap">
               CallSheet Manager
             </div>
-            <div className="text-[11px] font-semibold text-[#107C41] truncate">
+            <div className={`text-[11px] font-semibold truncate ${accountTheme.badgeText}`}>
               {activeConfig.sheetLabel}
             </div>
           </div>
@@ -1375,13 +1435,17 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setSection(item.id)}
-                className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors whitespace-nowrap ${
+                className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-all whitespace-nowrap ${
                   active
-                    ? 'bg-[#DCFCE7]/70 text-[#166534]'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    ? item.activeClass
+                    : 'border border-transparent text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
                 }`}
               >
-                <Icon className="h-4 w-4 shrink-0" />
+                <Icon
+                  className={`h-4 w-4 shrink-0 ${
+                    active ? item.iconColorClass : item.iconColorClass
+                  }`}
+                />
                 <span>{item.label}</span>
               </button>
             );
@@ -1391,9 +1455,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setActiveModule('builder')}
-                className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 whitespace-nowrap"
+                className="flex min-h-[44px] w-full items-center gap-3 rounded-xl border border-indigo-200/80 bg-gradient-to-r from-indigo-50/80 to-emerald-50/60 px-3.5 py-2.5 text-sm font-semibold text-indigo-900 transition-opacity hover:opacity-90 whitespace-nowrap"
               >
-                <TableProperties className="h-4 w-4 shrink-0 text-[#107C41]" />
+                <TableProperties className="h-4 w-4 shrink-0 text-indigo-600" />
                 <span>Excel Builder</span>
               </button>
             </div>
@@ -1542,6 +1606,8 @@ export default function App() {
               {section === 'dashboard' && (
                 <DashboardView
                   employeeName={activeEmployee}
+                  accountAccent={activeConfig.accent}
+                  isCustomAccount={activeConfig.isCustom}
                   metadata={metadata}
                   masterRecords={masterRecords}
                   addedRecords={addedRecords}
@@ -1574,6 +1640,8 @@ export default function App() {
                   onDownloadUpdatedExcel={async () => {
                     await handleDownloadUpdatedExcel();
                   }}
+                  onQuickUploadFile={handleUploadFile}
+                  onCreateBlankTemplate={handleCreateBlankTemplate}
                   isExporting={isExporting}
                   onGoToMaster={() => setSection('master')}
                   initialBulkText={stagedBulkText}
@@ -1701,7 +1769,7 @@ export default function App() {
               type="button"
               onClick={() => setSection(item.id)}
               className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${
-                active ? 'text-[#107C41]' : 'text-slate-500 hover:text-slate-900'
+                active ? item.iconColorClass : 'text-slate-500 hover:text-slate-900'
               }`}
             >
               <Icon className="h-4 w-4" />

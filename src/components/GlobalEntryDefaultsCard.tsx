@@ -87,7 +87,7 @@ export const GlobalEntryDefaultsCard: React.FC<GlobalEntryDefaultsCardProps> = (
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="h-4 w-4 text-[#107C41] shrink-0" />
             <h2 className="text-sm font-bold text-slate-900">
-              Global Entry Defaults (Shared Across All 4 Users)
+              Global Entry Defaults (Shared Across All Accounts)
             </h2>
           </div>
           <p className="mt-0.5 text-xs text-slate-500">
@@ -215,7 +215,7 @@ export const GlobalEntryDefaultsCard: React.FC<GlobalEntryDefaultsCardProps> = (
               className="mt-0.5 h-4 w-4 rounded accent-[#107C41]"
             />
             <span>
-              Always apply this Category &amp; Subcategory to all new entries (Smart Text, Bulk Paste &amp; Single Entry) across Bhaskar, Mohit, Dishant, and Vishal unless edited per row.
+              Always apply this Category &amp; Subcategory to all new entries (Smart Text, Bulk Paste &amp; Single Entry) across all team and outside accounts unless edited per row.
             </span>
           </label>
 

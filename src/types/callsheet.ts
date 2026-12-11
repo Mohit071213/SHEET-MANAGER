@@ -1,20 +1,72 @@
-export type EmployeeName = 'Bhaskar' | 'Mohit' | 'Dishant' | 'Vishal';
+export type CoreEmployeeName = 'Bhaskar' | 'Mohit' | 'Dishant' | 'Vishal';
+export type CoreEmployeeId = 'bhaskar' | 'mohit' | 'dishant' | 'vishal';
 
-export const EMPLOYEES: ReadonlyArray<{
+export type EmployeeName = string;
+export type EmployeeId = string;
+
+export type AccountAccentKey =
+  | 'emerald'
+  | 'indigo'
+  | 'amber'
+  | 'teal'
+  | 'violet'
+  | 'rose'
+  | 'sky';
+
+export interface EmployeeAccountConfig {
   name: EmployeeName;
-  id: 'bhaskar' | 'mohit' | 'dishant' | 'vishal';
+  id: EmployeeId;
   sheetLabel: string;
-}> = [
-  { name: 'Bhaskar', id: 'bhaskar', sheetLabel: 'Bhaskar Master Sheet' },
-  { name: 'Mohit', id: 'mohit', sheetLabel: 'Mohit Master Sheet' },
-  { name: 'Dishant', id: 'dishant', sheetLabel: 'Dishant Master Sheet' },
-  { name: 'Vishal', id: 'vishal', sheetLabel: 'Vishal Master Sheet' },
+  isCustom: boolean;
+  accent: AccountAccentKey;
+  createdAt?: string;
+}
+
+export const CORE_EMPLOYEES: ReadonlyArray<EmployeeAccountConfig> = [
+  {
+    name: 'Bhaskar',
+    id: 'bhaskar',
+    sheetLabel: 'Bhaskar Master Sheet',
+    isCustom: false,
+    accent: 'emerald',
+  },
+  {
+    name: 'Mohit',
+    id: 'mohit',
+    sheetLabel: 'Mohit Master Sheet',
+    isCustom: false,
+    accent: 'indigo',
+  },
+  {
+    name: 'Dishant',
+    id: 'dishant',
+    sheetLabel: 'Dishant Master Sheet',
+    isCustom: false,
+    accent: 'amber',
+  },
+  {
+    name: 'Vishal',
+    id: 'vishal',
+    sheetLabel: 'Vishal Master Sheet',
+    isCustom: false,
+    accent: 'teal',
+  },
 ] as const;
 
-export type EmployeeId = (typeof EMPLOYEES)[number]['id'];
+export const EMPLOYEES = CORE_EMPLOYEES;
 
-export function getEmployeeConfig(name: EmployeeName) {
-  return EMPLOYEES.find((e) => e.name === name) ?? EMPLOYEES[1];
+export function getEmployeeConfig(name: EmployeeName): EmployeeAccountConfig {
+  const normalized = name.trim().toLowerCase();
+  const core = CORE_EMPLOYEES.find((e) => e.name.toLowerCase() === normalized);
+  if (core) return core;
+
+  return {
+    name: name.trim() || 'Guest',
+    id: `other_${(name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'guest').slice(0, 20)}`,
+    sheetLabel: `${name.trim() || 'Guest'} Master Sheet`,
+    isCustom: true,
+    accent: 'violet',
+  };
 }
 
 export type CallStatus = 'Resolved' | 'Unresolved';

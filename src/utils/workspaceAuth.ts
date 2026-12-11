@@ -1,8 +1,25 @@
-import { EMPLOYEES, EmployeeId, EmployeeName } from '../types/callsheet';
+import {
+  AccountAccentKey,
+  CORE_EMPLOYEES,
+  EmployeeAccountConfig,
+  EmployeeId,
+  EmployeeName,
+} from '../types/callsheet';
 
 const SESSION_EMPLOYEE_KEY = 'callsheet_active_employee';
 const SESSION_UNLOCK_PREFIX = 'callsheet_unlocked_emp_';
 const PIN_STORAGE_PREFIX = 'callsheet_emp_pin_v1_';
+const OTHER_PROFILES_STORAGE_KEY = 'callsheet_other_profiles_v1';
+
+const CUSTOM_ACCENTS: ReadonlyArray<AccountAccentKey> = [
+  'violet',
+  'rose',
+  'sky',
+  'indigo',
+  'amber',
+  'teal',
+  'emerald',
+];
 
 interface StoredPinRecord {
   salt: string;
@@ -10,15 +27,68 @@ interface StoredPinRecord {
   updatedAt: string;
 }
 
+export function listOtherAccounts(): EmployeeAccountConfig[] {
+  if (typeof localStorage === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(OTHER_PROFILES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is EmployeeAccountConfig =>
+          Boolean(item) &&
+          typeof item === 'object' &&
+          typeof (item as EmployeeAccountConfig).id === 'string' &&
+          typeof (item as EmployeeAccountConfig).name === 'string'
+      )
+      .map((item, idx) => ({
+        id: item.id,
+        name: item.name.trim(),
+        sheetLabel: `${item.name.trim()} Master Sheet`,
+        isCustom: true,
+        accent: CUSTOM_ACCENTS.includes(item.accent)
+          ? item.accent
+          : CUSTOM_ACCENTS[idx % CUSTOM_ACCENTS.length],
+        createdAt: item.createdAt,
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function saveOtherAccounts(list: EmployeeAccountConfig[]): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(OTHER_PROFILES_STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function listAllAccounts(): EmployeeAccountConfig[] {
+  return [...CORE_EMPLOYEES, ...listOtherAccounts()];
+}
+
+export function resolveAccountByName(name: string | null): EmployeeAccountConfig | null {
+  if (!name) return null;
+  const target = name.trim().toLowerCase();
+  if (!target) return null;
+  return (
+    listAllAccounts().find((acc) => acc.name.toLowerCase() === target) ?? null
+  );
+}
+
 export function isValidEmployeeName(val: string | null): val is EmployeeName {
-  return EMPLOYEES.some((e) => e.name === val);
+  return Boolean(resolveAccountByName(val));
 }
 
 export function getActiveEmployeeSession(): EmployeeName | null {
   if (typeof sessionStorage === 'undefined') return null;
   try {
     const raw = sessionStorage.getItem(SESSION_EMPLOYEE_KEY);
-    return isValidEmployeeName(raw) ? raw : null;
+    const resolved = resolveAccountByName(raw);
+    return resolved ? resolved.name : null;
   } catch {
     return null;
   }
@@ -133,4 +203,63 @@ export function removeEmployeePin(employeeId: EmployeeId): void {
   if (typeof localStorage === 'undefined') return;
   localStorage.removeItem(`${PIN_STORAGE_PREFIX}${employeeId}`);
   markEmployeeUnlockedInSession(employeeId);
+}
+
+export async function createOtherAccountWithPin(
+  rawName: string,
+  rawPin: string
+): Promise<EmployeeAccountConfig> {
+  const cleanName = rawName.trim().replace(/\s+/g, ' ');
+  if (cleanName.length < 2 || cleanName.length > 40) {
+    throw new Error('Please enter a name between 2 and 40 characters.');
+  }
+  if (cleanName.toLowerCase() === 'other') {
+    throw new Error('Enter your own name (for example "Rahul" or "Priya"), not "Other".');
+  }
+  const existing = resolveAccountByName(cleanName);
+  if (existing) {
+    throw new Error(`An account named "${existing.name}" already exists. Tap it to unlock.`);
+  }
+
+  const cleanPin = rawPin.trim();
+  if (cleanPin.length < 4 || cleanPin.length > 16) {
+    throw new Error('PIN must be between 4 and 16 characters.');
+  }
+
+  const slug =
+    cleanName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 18) || 'guest';
+  const suffix = Math.random().toString(36).slice(2, 6);
+  const id = `other_${slug}_${suffix}`;
+
+  const existingOthers = listOtherAccounts();
+  const accent = CUSTOM_ACCENTS[existingOthers.length % CUSTOM_ACCENTS.length];
+  const created: EmployeeAccountConfig = {
+    id,
+    name: cleanName,
+    sheetLabel: `${cleanName} Master Sheet`,
+    isCustom: true,
+    accent,
+    createdAt: new Date().toISOString(),
+  };
+
+  saveOtherAccounts([...existingOthers, created]);
+  await setEmployeePin(id, cleanPin);
+  return created;
+}
+
+export function removeOtherAccountProfile(employeeId: EmployeeId): void {
+  const existingOthers = listOtherAccounts();
+  const target = existingOthers.find((a) => a.id === employeeId);
+  if (!target) return;
+
+  saveOtherAccounts(existingOthers.filter((a) => a.id !== employeeId));
+  removeEmployeePin(employeeId);
+  lockEmployeeInSession(employeeId);
+  if (getActiveEmployeeSession()?.toLowerCase() === target.name.toLowerCase()) {
+    clearActiveEmployeeSession();
+  }
 }

@@ -1,13 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
   BookmarkPlus,
   CheckCircle2,
   Download,
+  FileSpreadsheet,
   Filter,
   Plus,
   Sparkles,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import {
   CallRecord,
@@ -60,6 +63,8 @@ interface AddRecordsViewProps {
   onSaveGlobalDefaults: (next: GlobalEntryDefaults) => Promise<void>;
   onCommitRecords: (newRecords: CallRecord[]) => Promise<void>;
   onDownloadUpdatedExcel?: () => Promise<void>;
+  onQuickUploadFile?: (file: File) => Promise<void>;
+  onCreateBlankTemplate?: () => Promise<void>;
   isExporting?: boolean;
   onGoToMaster: () => void;
   initialBulkText?: string | null;
@@ -78,6 +83,8 @@ export const AddRecordsView: React.FC<AddRecordsViewProps> = ({
   onSaveGlobalDefaults,
   onCommitRecords,
   onDownloadUpdatedExcel,
+  onQuickUploadFile,
+  onCreateBlankTemplate,
   isExporting = false,
   onGoToMaster,
   initialBulkText,
@@ -207,18 +214,74 @@ export const AddRecordsView: React.FC<AddRecordsViewProps> = ({
 
   if (!metadata) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-6 text-center">
-        <h2 className="text-lg font-bold text-slate-900">No Master Workbook Loaded</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Upload {employeeName}&apos;s master .xlsx file or start a new sheet first before adding records.
-        </p>
-        <button
-          type="button"
-          onClick={onGoToMaster}
-          className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#107C41] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0B5E31]"
-        >
-          Go to Master Excel
-        </button>
+      <div className="space-y-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-xl font-bold text-slate-900">
+              Add Customer Records ({employeeName})
+            </h1>
+            <p className="text-xs text-slate-500">
+              Strictly maps to exact 3 Categories, 6 Subcategories, and 45 Master Remarks. Missing Serial IDs become NA; Names = {employeeName}.
+            </p>
+          </div>
+        </div>
+
+        <GlobalEntryDefaultsCard
+          variant="compact"
+          defaults={globalDefaults}
+          onSaveDefaults={onSaveGlobalDefaults}
+        />
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center space-y-4">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-[#107C41]">
+            <FileSpreadsheet className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">
+              Start or Upload {employeeName}&apos;s Sheet to Add Records
+            </h2>
+            <p className="mt-1 text-sm text-slate-600 max-w-xl mx-auto">
+              Upload {employeeName}&apos;s master .xlsx file or create a blank 10-column calling sheet right here to begin adding records.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {onCreateBlankTemplate && (
+              <button
+                type="button"
+                onClick={() => void onCreateBlankTemplate()}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#107C41] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0B5E31] whitespace-nowrap"
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+                <span>Start Blank {employeeName} Sheet</span>
+              </button>
+            )}
+            {onQuickUploadFile && (
+              <label className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap">
+                <Upload className="h-4 w-4 text-[#107C41]" />
+                <span>Upload .xlsx Sheet</span>
+                <input
+                  type="file"
+                  accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      void onQuickUploadFile(file);
+                      e.target.value = '';
+                    }
+                  }}
+                />
+              </label>
+            )}
+            <button
+              type="button"
+              onClick={onGoToMaster}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 whitespace-nowrap"
+            >
+              Go to Master Excel
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -553,83 +616,49 @@ export const AddRecordsView: React.FC<AddRecordsViewProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {onAddShortcutRule && (
-            <button
-              type="button"
-              onClick={() =>
-                setShortcutModalDraft({
-                  trigger: '',
-                  status: 'Resolved',
-                  category: globalDefaults.defaultCategory,
-                  subcategory: globalDefaults.defaultSubcategory,
-                  remark: 'general query',
-                })
-              }
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap"
-            >
-              <BookmarkPlus className="h-3.5 w-3.5 text-[#107C41]" />
-              <span>Add Shortcut</span>
-            </button>
-          )}
-          <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 sm:grid-cols-4 sm:w-auto">
-            <button
-              type="button"
-              onClick={() => {
-                setEntryMode('bulk');
-                setFormError(null);
-              }}
-              className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                entryMode === 'bulk'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Bulk Paste
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setEntryMode('import');
-                setFormError(null);
-              }}
-              className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                entryMode === 'import'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              File Import
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setEntryMode('single');
-                setFormError(null);
-              }}
-              className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                entryMode === 'single'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Single Entry
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setEntryMode('smart');
-                setFormError(null);
-              }}
-              className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                entryMode === 'smart'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Smart Text
-            </button>
-          </div>
+        <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 self-start sm:self-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setEntryMode('bulk');
+              setFormError(null);
+            }}
+            className={`min-h-[38px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              entryMode === 'bulk'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Bulk Paste
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEntryMode('single');
+              setFormError(null);
+            }}
+            className={`min-h-[38px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              entryMode === 'single'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Single Entry
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEntryMode('smart');
+              setFormError(null);
+            }}
+            className={`min-h-[38px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              entryMode === 'smart'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Smart Text
+          </button>
         </div>
       </div>
 
@@ -1358,37 +1387,71 @@ export const AddRecordsView: React.FC<AddRecordsViewProps> = ({
               placeholder={
                 '9876543210 busy\n92801385 rejected\n9876543210 92801385 busy\n92801386 resolved payment link sent\n8101446596 repayment link'
               }
-              className="mt-2 w-full rounded-lg border border-slate-300 bg-white p-3 font-mono text-xs text-slate-900 focus:border-[#107C41] focus:outline-none focus:ring-2 focus:ring-[#107C41]/20"
+              className="mt-2 w-full rounded-lg border border-[#107C41]/70 bg-white p-3 font-mono text-xs text-slate-900 focus:border-[#107C41] focus:outline-none focus:ring-2 focus:ring-[#107C41]/20"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              disabled={isAnalyzing}
-              onClick={() => void handleParseBulk()}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60 whitespace-nowrap"
-            >
-              <Sparkles className="h-4 w-4 text-[#DCFCE7]" />
-              <span>
-                {isAnalyzing ? 'Analysing with AI...' : 'Analyse & Process with AI'}
-              </span>
-            </button>
-            {(bulkText.trim().length > 0 || bulkQueue.length > 0) && (
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
-                onClick={handleClearBulkInput}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                disabled={isAnalyzing}
+                onClick={() => void handleParseBulk()}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60 whitespace-nowrap"
               >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>Clear Input</span>
+                <Sparkles className="h-4 w-4 text-[#DCFCE7]" />
+                <span>
+                  {isAnalyzing ? 'Analysing with AI...' : 'Analyse & Process with AI'}
+                </span>
               </button>
-            )}
-            {bulkQueue.length > 0 && (
-              <span className="text-xs font-medium text-slate-600 tabular-nums">
-                {activeQueue.length} of {bulkQueue.length} rows active for append
-              </span>
-            )}
+              {(bulkText.trim().length > 0 || bulkQueue.length > 0) && (
+                <button
+                  type="button"
+                  onClick={handleClearBulkInput}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Clear Input</span>
+                </button>
+              )}
+              {bulkQueue.length > 0 && (
+                <span className="text-xs font-medium text-slate-600 tabular-nums">
+                  {activeQueue.length} of {bulkQueue.length} rows active for append
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setEntryMode('import');
+                  setFormError(null);
+                }}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 whitespace-nowrap"
+              >
+                <Upload className="h-3.5 w-3.5 text-[#107C41]" />
+                <span>Import File (.xlsx / .csv)</span>
+              </button>
+              {onAddShortcutRule && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShortcutModalDraft({
+                      trigger: '',
+                      status: 'Resolved',
+                      category: globalDefaults.defaultCategory,
+                      subcategory: globalDefaults.defaultSubcategory,
+                      remark: 'general query',
+                    })
+                  }
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 whitespace-nowrap"
+                >
+                  <BookmarkPlus className="h-3.5 w-3.5 text-[#107C41]" />
+                  <span>Add Shortcut</span>
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Screen 4: Processing Results Summary Metrics */}
@@ -1798,24 +1861,34 @@ export const AddRecordsView: React.FC<AddRecordsViewProps> = ({
 
       {/* MODE 4: FILE IMPORT (.xlsx / .csv) */}
       {entryMode === 'import' && (
-        <CallsheetFileImportPanel
-          title="Import Sheet from PC or Phone (.xlsx / .csv)"
-          subtitle={`Choose an Excel or CSV file, review auto-mapped columns, apply ${employeeName}'s shortcuts & Global Defaults, and append rows directly into "${metadata.fileName}".`}
-          employeeName={employeeName}
-          metadata={metadata}
-          existingRecords={existingRecords}
-          shortcutRules={shortcutRules}
-          globalDefaults={globalDefaults}
-          onAddShortcutRule={onAddShortcutRule}
-          onAppendRecords={async (finalRecords) => {
-            await onCommitRecords(finalRecords);
-            setSubmitFeedback(
-              `Appended ${finalRecords.length} imported row${
-                finalRecords.length === 1 ? '' : 's'
-              } to ${employeeName}'s sheet.`
-            );
-          }}
-        />
+        <div className="space-y-3">
+          <button
+            type="button"
+            onClick={() => setEntryMode('bulk')}
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Back to Bulk Paste</span>
+          </button>
+          <CallsheetFileImportPanel
+            title="Import Sheet from PC or Phone (.xlsx / .csv)"
+            subtitle={`Choose an Excel or CSV file, review auto-mapped columns, apply ${employeeName}'s shortcuts & Global Defaults, and append rows directly into "${metadata.fileName}".`}
+            employeeName={employeeName}
+            metadata={metadata}
+            existingRecords={existingRecords}
+            shortcutRules={shortcutRules}
+            globalDefaults={globalDefaults}
+            onAddShortcutRule={onAddShortcutRule}
+            onAppendRecords={async (finalRecords) => {
+              await onCommitRecords(finalRecords);
+              setSubmitFeedback(
+                `Appended ${finalRecords.length} imported row${
+                  finalRecords.length === 1 ? '' : 's'
+                } to ${employeeName}'s sheet.`
+              );
+            }}
+          />
+        </div>
       )}
 
       {shortcutModalDraft && onAddShortcutRule && (

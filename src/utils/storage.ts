@@ -2,7 +2,6 @@ import { IDBPDatabase, openDB } from 'idb';
 import {
   CallRecord,
   EmployeeId,
-  EMPLOYEES,
   LocalVersionSnapshot,
   WorkbookMetadata,
 } from '../types/callsheet';
@@ -11,19 +10,16 @@ import {
   pruneExpiredSnapshots,
   pruneExpiredWorkspaceState,
 } from './retention';
+import { listAllAccounts } from './workspaceAuth';
 
 const DB_NAME = 'callsheet-manager-db';
 const DB_VERSION = 1;
 const LEGACY_MASTER_PURGE_KEY = 'callsheet_master_purge_v2';
 
-export type WorkspaceStorageKey =
-  | 'workspace_bhaskar'
-  | 'workspace_mohit'
-  | 'workspace_dishant'
-  | 'workspace_vishal';
+export type WorkspaceStorageKey = string;
 
 export function getWorkspaceKey(employeeId: EmployeeId): WorkspaceStorageKey {
-  return `workspace_${employeeId}` as WorkspaceStorageKey;
+  return `workspace_${employeeId}`;
 }
 
 export interface PersistedLocalWorkspace {
@@ -198,8 +194,9 @@ export async function getAllEmployeeWorkspacePreviews(
   nowMs: number = Date.now()
 ): Promise<Record<EmployeeId, EmployeeWorkspacePreview>> {
   const result = {} as Record<EmployeeId, EmployeeWorkspacePreview>;
+  const accounts = listAllAccounts();
   await Promise.all(
-    EMPLOYEES.map(async (emp) => {
+    accounts.map(async (emp) => {
       const { workspace } = await loadLocalWorkspace(emp.id, nowMs);
       if (workspace?.metadata) {
         const total =

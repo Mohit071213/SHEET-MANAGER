@@ -541,7 +541,10 @@ export async function createBlankMasterWorkbook(
   const bytes = new Uint8Array(out as ArrayBuffer);
   const buffer = bytes.slice().buffer;
 
-  return parseMasterWorkbook(buffer, `${employeeName}_Master_Sheet.xlsx`);
+  const safePrefix =
+    employeeName.trim().replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') ||
+    'CallSheet';
+  return parseMasterWorkbook(buffer, `${safePrefix}_Master_Sheet.xlsx`);
 }
 
 function cloneStyle(style?: Partial<ExcelJS.Style>): Partial<ExcelJS.Style> | undefined {
